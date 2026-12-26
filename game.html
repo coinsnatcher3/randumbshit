@@ -1,0 +1,1792 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ron</title>
+  <meta name="claude:search" content="ron is a first-person 3D platformer built with Three.js. The player runs, jumps and slides through an arena and tutorial course, with difficulty buttons, chasing enemies, a throwable cleaner bottle and light shaders.">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+    }
+    canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+      transform: translateZ(0);
+      will-change: transform;
+    }
+
+    #fpsCounter {
+      position: fixed;
+      top: 14px;
+      right: 18px;
+      z-index: 10;
+      padding: 6px 10px;
+      font-family: monospace;
+      font-size: 13px;
+      color: #fff;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      pointer-events: none;
+    }
+
+    #speedTimer {
+      position: fixed;
+      top: 14px;
+      left: 18px;
+      z-index: 10;
+      padding: 6px 10px;
+      font: 20px monospace;
+      color: #fff;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      pointer-events: none;
+    }
+    #speedTimer.done { color: #3dff6e; }
+
+    #mangoStock {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 10px;
+      font: 22px monospace;
+      color: #fff;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      pointer-events: none;
+    }
+    #mangoStock img {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+      image-rendering: pixelated;
+      display: block;
+    }
+
+    #shiftIndicators {
+      position: fixed;
+      left: 18px;
+      bottom: 18px;
+      display: flex;
+      gap: 8px;
+      z-index: 10;
+      font-family: Arial, sans-serif;
+      font-size: 12px;
+      color: white;
+      pointer-events: none;
+    }
+
+    .shift-indicator {
+      width: 76px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid rgba(255,255,255,.7);
+      background: rgba(0,0,0,.55);
+      color: white;
+      transition: background .08s, color .08s;
+    }
+
+    .shift-indicator.active {
+      background: white;
+      color: black;
+    }
+
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      margin: -4px 0 0 -4px;
+      border-radius: 50%;
+      background: #fff;
+      border: 1px solid #000;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    body.pointer-locked,
+    body.pointer-locked canvas {
+      cursor: none;
+    }
+
+    #deathScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: #000;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity .5s, visibility .5s;
+    }
+    body.dead #deathScreen { opacity: 1; visibility: visible; transition: opacity 1.2s ease-in; }
+
+    #deathTitle {
+      position: absolute;
+      top: 0;
+      width: 100%;
+      text-align: center;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-weight: normal;
+      font-size: 7vw;
+      white-space: nowrap;
+      color: #ff1a1a;
+      text-shadow: 0 0 12px #f00, 0 0 32px #f00, 0 0 70px #900;
+      transform: translateY(-130%);
+    }
+    body.dead #deathTitle { animation: drop 1.1s .6s cubic-bezier(.3, .7, .4, 1) forwards; }
+
+    @keyframes drop {
+      0% { transform: translateY(-130%); }
+      65% { transform: translateY(8vh); }
+      82% { transform: translateY(3vh); }
+      100% { transform: translateY(5vh); }
+    }
+
+    #bob {
+      position: absolute;
+      top: 55%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      max-width: 50vw;
+      height: 38vh;
+      object-fit: contain;
+    }
+
+    #skillIssue {
+      position: absolute;
+      bottom: 24px;
+      width: 100%;
+      text-align: center;
+      font: 14px Arial, sans-serif;
+      color: #888;
+    }
+#mouseIndicators {
+  position: fixed;
+  left: 18px;
+  bottom: 60px;
+  display: flex;
+  gap: 8px;
+  z-index: 10;
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  color: white;
+  pointer-events: none;
+}
+
+.mouse-indicator {
+  width: 76px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(255,255,255,.7);
+  background: rgba(0,0,0,.55);
+  color: white;
+  transition: background .08s, color .08s;
+}
+
+.mouse-indicator.active {
+  background: white;
+  color: black;
+}
+
+#introText {
+  position: fixed;
+  left: 50%;
+  bottom: 110px;
+  transform: translateX(-50%);
+  width: min(760px, 90vw);
+  z-index: 10;
+  text-align: center;
+  font: 22px/1.4 Georgia, 'Times New Roman', serif;
+  color: #fff;
+  text-shadow: 0 1px 3px #000, 0 0 8px #000;
+  pointer-events: none;
+}
+#introText[hidden] { display: none; }
+
+#tutorialTitle {
+  position: fixed;
+  top: 12vh;
+  width: 100%;
+  z-index: 10;
+  text-align: center;
+  font: 64px Georgia, 'Times New Roman', serif;
+  color: #fff;
+  text-shadow: 0 2px 4px #000, 0 0 16px #000;
+  opacity: 0;
+  pointer-events: none;
+}
+#tutorialTitle.show { animation: titleDrop 3.5s ease-out forwards; }
+
+@keyframes titleDrop {
+  0% { transform: translateY(-25vh); opacity: 1; }
+  20% { transform: translateY(0); opacity: 1; }
+  70% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(0); opacity: 0; }
+}
+  </style>
+</head>
+<body>
+
+  <div id="crosshair"></div>
+  <div id="tutorialTitle">tutorial</div>
+  <div id="deathScreen">
+    <div id="deathTitle">you suck</div>
+    <img id="bob" alt="" />
+    <div id="skillIssue">skill issue</div>
+  </div>
+  <div id="fpsCounter">FPS: --</div>
+  <div id="speedTimer">00:00.00</div>
+  <div id="mangoStock"><span id="mangoCount">0</span><img src="mango.png" alt="mango" /></div>
+  <div id="introText" hidden>Hahaha. We snatched you. You were as snug as a bug!!! You didn't see it coming. Anyway, we stole all your mangos from your company. Don't try to save them, we have people that will take care of that. Ok im gonna sleep.</div>
+
+  <div id="shiftIndicators">
+    <div class="shift-indicator" id="lshiftIndicator">Lshift</div>
+    <div class="shift-indicator" id="rshiftIndicator">Rshift</div>
+  </div>
+  <div id="mouseIndicators">
+  <div class="mouse-indicator" id="lmbIndicator">LMB</div>
+  <div class="mouse-indicator" id="rmbIndicator">RMB</div>
+</div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+    import { createHealthSystem } from './health.js';
+    import { createShooters } from './enemy2.js';
+    import { createGlassmites } from './enemy3.js';
+    import { createMap2 } from './map2.js';
+    import { createMap3 } from './map3.js';
+    import { createMap4 } from './map4.js';
+    import { createIndoors } from './indoors.js';
+    import { createGuyTalk } from './guytalk.js';
+    import { createTV } from './tv.js';
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x87b5d9, 0.002);
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.25, 1500);
+    camera.position.set(0, 2.3, 24); // inside the starting room
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = false;
+    document.body.appendChild(renderer.domElement);
+
+    // ---------- Sky ----------
+
+    let sky = null; // follows the camera, so you never reach its edge
+
+    new THREE.TextureLoader().load(
+      'sky.png',
+      (texture) => {
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.magFilter = THREE.LinearFilter;
+        texture.minFilter = THREE.LinearFilter;
+        // Mirrored copy around the back, so there is no seam line
+        texture.wrapS = THREE.MirroredRepeatWrapping;
+        texture.repeat.x = 2;
+
+        sky = new THREE.Mesh(
+          new THREE.SphereGeometry(1200, 48, 24),
+          new THREE.MeshBasicMaterial({
+            map: texture,
+            side: THREE.BackSide,
+            fog: false,
+            depthWrite: false
+          })
+        );
+        sky.renderOrder = -1; // drawn first, everything else goes over it
+
+        scene.add(sky);
+      },
+      undefined,
+      (err) => {
+        console.error('Failed to load sky.png', err);
+        scene.background = new THREE.Color(0x87CEEB);
+      }
+    );
+
+    // ---------- Lights ----------
+
+    scene.add(new THREE.HemisphereLight(0xb1e1ff, 0x445566, 1.1));
+
+    const sun = new THREE.DirectionalLight(0xfff5e0, 1.4);
+    sun.position.set(40, 80, 20);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 10;
+    sun.shadow.camera.far = 200;
+    sun.shadow.camera.left = sun.shadow.camera.bottom = -50;
+    sun.shadow.camera.right = sun.shadow.camera.top = 50;
+    scene.add(sun);
+
+    // ---------- Arena ----------
+
+    const arenaHalf = 15; // the floor is 30 x 30
+    const platformHeight = 1.2;
+    const wallHeight = 8.5;
+    const wallThickness = 0.8;
+
+    function loadArenaTex(repeatX, repeatY) {
+      const tex = new THREE.TextureLoader().load('arena.png');
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.magFilter = THREE.LinearFilter;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      return tex;
+    }
+
+    const carpetTex = new THREE.TextureLoader().load('carpet.png');
+    carpetTex.colorSpace = THREE.SRGBColorSpace;
+    carpetTex.wrapS = carpetTex.wrapT = THREE.RepeatWrapping;
+    const carpetMat = new THREE.MeshStandardMaterial({ map: carpetTex, roughness: 0.95 });
+    const CARPET_SIZE = 5; // one copy of the picture covers 5 x 5
+
+    // Repeat the carpet by size so it never stretches
+    function carpetBox(w, h, d) {
+      const geometry = new THREE.BoxGeometry(w, h, d);
+      const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+      const uv = geometry.attributes.uv;
+      for (let i = 0; i < uv.count; i++) {
+        const [u, v] = faces[Math.floor(i / 4)];
+        uv.setXY(i, uv.getX(i) * u / CARPET_SIZE, uv.getY(i) * v / CARPET_SIZE);
+      }
+      return geometry;
+    }
+
+    function makeBox(w, h, d, x, y, z, material) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      return mesh;
+    }
+
+    makeBox(arenaHalf * 2, platformHeight, arenaHalf * 2, 0, 0, 0, carpetMat)
+      .geometry = carpetBox(arenaHalf * 2, platformHeight, arenaHalf * 2);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(arenaHalf * 0.65, arenaHalf * 0.72, 48),
+      new THREE.MeshStandardMaterial({
+        color: 0xb8a88a,
+        roughness: 0.9,
+        side: THREE.DoubleSide,
+        flatShading: true
+      })
+    );
+
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = platformHeight / 2 + 0.02;
+    scene.add(ring);
+
+    const wallMat = new THREE.MeshStandardMaterial({ map: loadArenaTex(5, 1.5), roughness: 0.9 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x6e5e48, roughness: 0.8 });
+    const wallX = -(arenaHalf + wallThickness / 2);
+
+    makeBox(wallThickness, wallHeight, arenaHalf * 2,
+      wallX, platformHeight / 2 + wallHeight / 2, 0, wallMat);
+    makeBox(wallThickness, 0.5, arenaHalf * 2,
+      wallX, platformHeight / 2 + wallHeight + 0.25, 0, trimMat);
+
+    // ---------- Pillars ----------
+
+    const pillars = [];
+
+    const pillarTex = loadArenaTex(6, 6);
+
+    function makePillar(x, z, h = 5) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, h, 1.4),
+        new THREE.MeshStandardMaterial({
+          map: pillarTex,
+          roughness: 0.85,
+          flatShading: true
+        })
+      );
+
+      mesh.position.set(x, platformHeight / 2 + h / 2, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+
+      pillars.push({
+        x,
+        z,
+        halfX: 0.7,
+        halfZ: 0.7
+      });
+    }
+
+    makePillar(7, 7, 3.5);
+    makePillar(-8, 10, 4);
+    makePillar(6, -8, 3);
+    makePillar(-7, -9, 4.5);
+
+    // ---------- Center ----------
+
+    const center = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.6, 0.8, 0.3, 8),
+      new THREE.MeshStandardMaterial({
+        color: 0xc9b896,
+        flatShading: true
+      })
+    );
+
+    center.position.y = platformHeight / 2 + 0.15;
+    scene.add(center);
+
+    // ---------- Picture ----------
+
+    const pictureMat = new THREE.MeshBasicMaterial({ fog: false, transparent: true });
+    const picture = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), pictureMat);
+    picture.position.set(-arenaHalf + 0.05, 5.8, 0);
+    picture.rotation.y = Math.PI / 2;
+    picture.visible = false;
+    scene.add(picture);
+
+    let wantedPicture = '';
+    let selectedMode = 'Easy';
+
+    function showPicture(...files) {
+      const [file, ...fallbacks] = files;
+      wantedPicture = file;
+
+      new THREE.TextureLoader().load(
+        file,
+        (tex) => {
+          if (wantedPicture !== file) return; // a newer button was clicked
+          tex.colorSpace = THREE.SRGBColorSpace;
+          pictureMat.map?.dispose();
+          pictureMat.map = tex;
+          pictureMat.needsUpdate = true;
+
+          // Fit inside 10 x 5 without stretching
+          const aspect = tex.image.width / tex.image.height;
+          const height = Math.min(5, 10 / aspect);
+          picture.scale.set(height * aspect, height, 1);
+          picture.visible = true;
+        },
+        undefined,
+        () => {
+          console.error(`Failed to load ${file}`);
+          if (fallbacks.length && wantedPicture === file) showPicture(...fallbacks);
+        }
+      );
+    }
+
+    showPicture('cateasy.png');
+
+    // ---------- Buttons ----------
+
+    const buttons = [];
+
+    function drawLabel(label, color) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 288;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 512, 288);
+      ctx.fillStyle = '#000';
+      ctx.font = 'bold 130px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 256, 150);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const buttonX = -arenaHalf + 0.15; // just off the wall
+
+    function makeButton(label, color, z, files) {
+      const button = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.6, 2),
+        new THREE.MeshBasicMaterial({ map: drawLabel(label, color), fog: false })
+      );
+      button.position.set(buttonX, 2.2, z);
+      button.rotation.y = Math.PI / 2;
+
+      // White bar under the chosen button
+      const frame = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.4, 0.14),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })
+      );
+      frame.position.y = -1.18;
+      frame.visible = false;
+      button.add(frame);
+
+      button.userData = { label, files, frame };
+      scene.add(button);
+      buttons.push(button);
+    }
+
+    makeButton('Easy', '#00e62e', 4, ['easycat.png', 'cateasy.png']);
+    makeButton('Hard', '#ff8c00', 0, ['cathard.png']);
+    makeButton('Uh Oh', '#ff1030', -4, ['catuhoh.png']);
+
+    // The aimed button grows a little
+    function updateButtons() {
+      const aimed = controls.isLocked ? aimedButton() : null;
+      for (const button of buttons) button.scale.setScalar(button === aimed ? 1.08 : 1);
+    }
+
+    // ---------- Map 1: Tutorial ----------
+
+    // The course starts at the front edge of the arena, level with its floor
+    const MAP_Y = platformHeight / 2;
+    const MAP_Z = -(arenaHalf + 5);
+    const surfaces = []; // things you can stand on
+    const solids = [];   // things you bump into
+    const pads = [];     // flat platforms the cleaner can spawn on
+    const launchPads = [];
+
+    // The arena floor
+    surfaces.push({
+      top: () => platformHeight / 2,
+      contains: (x, z) => Math.abs(x) < arenaHalf && Math.abs(z) <= arenaHalf,
+      checkpoint: { x: 0, y: platformHeight / 2, z: 8 }
+    });
+
+    const rampMat = new THREE.MeshStandardMaterial({ color: 0x3fa9f5, roughness: 0.7 });
+
+    function addBox(w, h, d, x, y, z, material) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      mesh.position.set(x, MAP_Y + y, MAP_Z + z);
+      scene.add(mesh);
+      return mesh;
+    }
+
+    function addPad(x, z, w, d, top, material = carpetMat, checkpoint = false, height = 0.6, launchVelocity = 0) {
+      const mesh = addBox(w, height, d, x, top - height / 2, z, material);
+      mesh.geometry = carpetBox(w, height, d);
+      const surface = {
+        height: top,
+        top() { return MAP_Y + this.height; },
+        contains: (px, pz) =>
+          Math.abs(px - x) < w / 2 && Math.abs(pz - (MAP_Z + z)) <= d / 2,
+        checkpoint: checkpoint ? { x, y: MAP_Y + top, z: MAP_Z + z } : null,
+        launchVelocity
+      };
+      surfaces.push(surface);
+      (launchVelocity ? launchPads : pads).push({ x, z: MAP_Z + z, w, d, top: MAP_Y + top });
+      solids.push({
+        minX: x - w / 2, maxX: x + w / 2,
+        minZ: MAP_Z + z - d / 2, maxZ: MAP_Z + z + d / 2,
+        minY: MAP_Y + top - height,
+        maxY: MAP_Y + top,
+        bouncy: false
+      });
+      return { mesh, surface };
+    }
+
+    // Slanted platform running from zStart (near) to zEnd (far)
+    function addRamp(zStart, zEnd, yStart, yEnd, width, x = 0) {
+      const run = zStart - zEnd;
+      const angle = Math.atan2(yEnd - yStart, run);
+      const mesh = addBox(width, 0.6, Math.hypot(run, yEnd - yStart),
+        x, (yStart + yEnd) / 2 - 0.3 / Math.cos(angle), (zStart + zEnd) / 2, carpetMat);
+      mesh.geometry = carpetBox(width, 0.6, Math.hypot(run, yEnd - yStart));
+      mesh.rotation.x = angle;
+
+      surfaces.push({
+        ramp: true,
+        top: (px, pz) => MAP_Y + THREE.MathUtils.lerp(yStart, yEnd, (MAP_Z + zStart - pz) / run),
+        contains: (px, pz) =>
+          Math.abs(px - x) < width / 2 && pz <= MAP_Z + zStart && pz >= MAP_Z + zEnd
+      });
+    }
+
+    function addSolid(w, h, d, x, bottom, z, material, bouncy = false) {
+      const mesh = addBox(w, h, d, x, bottom + h / 2, z, material);
+      solids.push({
+        minX: x - w / 2, maxX: x + w / 2,
+        minZ: MAP_Z + z - d / 2, maxZ: MAP_Z + z + d / 2,
+        minY: MAP_Y + bottom, maxY: MAP_Y + bottom + h,
+        bouncy,
+        mesh,
+        baseY: mesh.position.y
+      });
+    }
+
+    // Tutorial course, keeping the original big ramp and a shorter, mostly straight route.
+    addPad(0, 0, 10, 10, 0, carpetMat, true);
+
+    addRamp(-5, -15, 0, 3, 5);
+    addPad(0, -17, 5, 4, 3);
+    addRamp(-21.5, -31.5, 3, 1, 5);
+    addPad(0, -34.5, 7, 6, 1, carpetMat, true);
+
+    // The big upward slanted ramp from the original course.
+    const RISE = 15;
+    addRamp(-37.5, -80.5, 1, RISE + 1.5, 5);
+    addPad(0, -83.5, 7, 6, RISE + 1.5, carpetMat, true, 18);
+
+    // Single tire launch platform
+
+    const tireMat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+    function loadTires(names) {
+      const [name, ...others] = names;
+      const show = (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(4, 1);
+        tireMat.map = tex;
+        tireMat.needsUpdate = true;
+      };
+
+      new THREE.TextureLoader().load(name, show, undefined, () => {
+        if (others.length) return loadTires(others);
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ff00ff';
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.fillStyle = '#000';
+        ctx.font = 'bold 60px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('tires.png', 256, 230);
+        ctx.fillText('not found', 256, 310);
+        show(new THREE.CanvasTexture(canvas));
+      });
+    }
+
+    loadTires(['tires.png', 'Tires.png', 'tires.PNG', 'tires.jpg', 'tires.jpeg', 'tire.png', 'tires.png.png']);
+
+    addPad(0, -96, 18, 20, RISE + 1.5, tireMat, false, 0.8, 24);
+
+    // A few final jumps, without the long turns/platform runs.
+    addPad(0, -151, 5, 8, RISE + 1.5, carpetMat, true, 18);
+    addPad(3, -163, 5, 8, RISE + 1.5, carpetMat, false, 18);
+    addPad(-1, -176, 5, 8, RISE + 1.5, carpetMat, false, 18);
+    addPad(0, -189, 8, 8, RISE + 1.5, carpetMat, true, 18);
+
+    const endZ = -205;
+    const endFloor = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 0.6, 40), carpetMat);
+    endFloor.position.set(0, MAP_Y + RISE + 1.2, MAP_Z + endZ);
+    scene.add(endFloor);
+    surfaces.push({
+      top: () => MAP_Y + RISE + 1.5,
+      contains: (px, pz) => Math.hypot(px, pz - (MAP_Z + endZ)) < 8,
+      checkpoint: { x: 0, y: MAP_Y + RISE + 1.5, z: MAP_Z + endZ }
+    });
+
+    const endRing = new THREE.Mesh(new THREE.RingGeometry(5.5, 6.2, 40), rampMat);
+    endRing.rotation.x = -Math.PI / 2;
+    endRing.position.set(0, MAP_Y + RISE + 1.52, MAP_Z + endZ);
+    scene.add(endRing);
+
+    renderer.shadowMap.needsUpdate = true;
+
+    // ---------- Starting room ----------
+
+    const ROOM_HALF = 6;           // inside is 12 wide
+    const ROOM_FRONT = arenaHalf;  // the wall it shares with the arena
+    const ROOM_BACK = arenaHalf + 14;
+    const ROOM_HEIGHT = 7;
+    const DOOR_HALF = 2.2;
+    const DOOR_HEIGHT = 4.8;
+    const FLOOR = platformHeight / 2;
+
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x4c8c3a, roughness: 0.95 });
+    new THREE.TextureLoader().load('grass.png', (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      grassMat.map = tex;
+      grassMat.color.setHex(0xffffff);
+      grassMat.needsUpdate = true;
+    }, undefined, () => console.warn('Failed to load grass.png'));
+
+    // A grass box from corner to corner. Returns its mesh and its collision box.
+    function grassBox(minX, maxX, minY, maxY, minZ, maxZ, solid = true) {
+      const mesh = new THREE.Mesh(carpetBox(maxX - minX, maxY - minY, maxZ - minZ), grassMat);
+      mesh.position.set((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
+      scene.add(mesh);
+      const box = { minX, maxX, minY, maxY, minZ, maxZ, bouncy: false };
+      if (solid) solids.push(box);
+      return { mesh, box };
+    }
+
+    const roomTop = FLOOR + ROOM_HEIGHT;
+    const frontEnd = ROOM_FRONT + 1;
+
+    // Floor, ceiling, back and sides
+    grassBox(-ROOM_HALF, ROOM_HALF, -FLOOR, FLOOR, ROOM_FRONT, ROOM_BACK, false);
+    surfaces.push({
+      top: () => FLOOR,
+      contains: (x, z) => Math.abs(x) < ROOM_HALF && z > ROOM_FRONT && z <= ROOM_BACK,
+      checkpoint: null
+    });
+    grassBox(-ROOM_HALF - 1, ROOM_HALF + 1, roomTop, roomTop + 0.8, ROOM_FRONT, ROOM_BACK + 1, false);
+    grassBox(-ROOM_HALF - 1, ROOM_HALF + 1, -FLOOR, roomTop, ROOM_BACK, ROOM_BACK + 1);
+    grassBox(-ROOM_HALF - 1, -ROOM_HALF, -FLOOR, roomTop, ROOM_FRONT, ROOM_BACK);
+    grassBox(ROOM_HALF, ROOM_HALF + 1, -FLOOR, roomTop, ROOM_FRONT, ROOM_BACK);
+
+    // Front wall, with a gap in the middle for the door
+    grassBox(-ROOM_HALF, -DOOR_HALF, FLOOR, roomTop, ROOM_FRONT, frontEnd);
+    grassBox(DOOR_HALF, ROOM_HALF, FLOOR, roomTop, ROOM_FRONT, frontEnd);
+    grassBox(-DOOR_HALF, DOOR_HALF, FLOOR + DOOR_HEIGHT, roomTop, ROOM_FRONT, frontEnd);
+
+    // The two halves of the door slide into the wall (thinner, so they hide inside it)
+    const doors = [-1, 1].map((side) => ({
+      side,
+      mesh: grassBox(Math.min(0, side * DOOR_HALF), Math.max(0, side * DOOR_HALF),
+        FLOOR, FLOOR + DOOR_HEIGHT, ROOM_FRONT + 0.2, frontEnd - 0.2, false).mesh
+    }));
+    const doorBlock = { minX: -DOOR_HALF, maxX: DOOR_HALF, minY: FLOOR, maxY: FLOOR + DOOR_HEIGHT,
+      minZ: ROOM_FRONT, maxZ: frontEnd, bouncy: false };
+    solids.push(doorBlock);
+    let doorOpening = false;
+    let doorAmount = 0; // 0 closed, 1 open
+
+    function updateDoor(dt) {
+      if (!doorOpening || doorAmount >= 1) return;
+      doorAmount = Math.min(doorAmount + dt / 1.8, 1);
+      for (const door of doors) {
+        door.mesh.position.x = door.side * (DOOR_HALF / 2 + DOOR_HALF * doorAmount);
+      }
+      if (doorAmount === 1) solids.splice(solids.indexOf(doorBlock), 1);
+    }
+
+    // Table
+    const tableX = -3.3, tableZ = 22;
+    grassBox(tableX - 1.3, tableX + 1.3, FLOOR + 0.95, FLOOR + 1.15, tableZ - 0.9, tableZ + 0.9, false);
+    for (const dx of [-1.1, 1.1]) {
+      for (const dz of [-0.7, 0.7]) {
+        grassBox(tableX + dx - 0.1, tableX + dx + 0.1, FLOOR, FLOOR + 0.95,
+          tableZ + dz - 0.1, tableZ + dz + 0.1, false);
+      }
+    }
+    solids.push({ minX: tableX - 1.3, maxX: tableX + 1.3, minY: FLOOR, maxY: FLOOR + 1.15,
+      minZ: tableZ - 0.9, maxZ: tableZ + 0.9, bouncy: false });
+    surfaces.push({
+      top: () => FLOOR + 1.15,
+      contains: (x, z) => Math.abs(x - tableX) < 1.3 && Math.abs(z - tableZ) < 0.9,
+      checkpoint: null
+    });
+
+    // Security camera high above the door, always watching you
+    const securityCam = new THREE.Group();
+    const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.9),
+      new THREE.MeshBasicMaterial({ color: 0x2a2a2e }));
+    const camLens = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.3, 16),
+      new THREE.MeshBasicMaterial({ color: 0x050505 }));
+    camLens.rotation.x = Math.PI / 2;
+    camLens.position.z = 0.6;
+    const camLight = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xff1010 }));
+    camLight.position.set(0.18, 0.12, 0.47);
+    securityCam.add(camBody, camLens, camLight);
+    securityCam.position.set(0, roomTop - 0.8, frontEnd + 0.6);
+    securityCam.lookAt(0, FLOOR + 1.7, 24);
+    scene.add(securityCam);
+
+    const roomLight = new THREE.PointLight(0xfff0d0, 25, 25);
+    roomLight.position.set(0, roomTop - 1, ROOM_FRONT + 7);
+    scene.add(roomLight);
+
+    // ---------- Controls ----------
+
+    const controls = new PointerLockControls(camera, renderer.domElement);
+    controls.pointerSpeed = 0.75;
+    controls.addEventListener('lock', () => document.body.classList.add('pointer-locked'));
+    controls.addEventListener('unlock', () => document.body.classList.remove('pointer-locked'));
+
+    // Stop just short of straight up/down, where turning looks like spinning
+    controls.minPolarAngle = 0.05;
+    controls.maxPolarAngle = Math.PI - 0.05;
+
+    // Browsers can report a huge bogus mouse jump while pointer locked.
+    // Drop it before PointerLockControls sees it.
+    const maxMouseStep = 250; // pixels per event
+    window.addEventListener('mousemove', (e) => {
+      if (!controls.isLocked) return;
+      if (Math.abs(e.movementX) > maxMouseStep || Math.abs(e.movementY) > maxMouseStep) {
+        e.stopImmediatePropagation();
+      }
+    }, true);
+
+    renderer.domElement.addEventListener('click', () => {
+      if (controls.isLocked) return;
+      // Ask for raw mouse input (no OS acceleration), with a normal lock as fallback
+      const request = renderer.domElement.requestPointerLock({ unadjustedMovement: true });
+      request?.catch((err) => {
+        if (err.name === 'NotSupportedError') controls.lock();
+      });
+    });
+
+    // TV on the table (tv.js)
+    createTV({
+      scene, camera, controls,
+      x: tableX, y: FLOOR + 1.15, z: tableZ,
+      faceX: 0, faceZ: 24 // toward where you start
+    });
+
+    // ---------- Tutorial intro ----------
+
+    const introText = document.getElementById('introText');
+    const hideIntro = () => { introText.hidden = true; };
+    let introTimer = 0;
+    let introDone = false;
+
+    // Shows the text while its voice line plays
+    function playLine(file, text, done) {
+      introText.textContent = text;
+      introText.hidden = false;
+      const audio = new Audio(file);
+      let waiting = false;
+      // If the sound can't play, leave the text up for 12 seconds instead
+      const fallback = (err) => {
+        if (waiting) return;
+        waiting = true;
+        console.warn(`Could not play ${file}`, err);
+        setTimeout(done, 12000);
+      };
+      audio.addEventListener('ended', done);
+      audio.addEventListener('error', fallback);
+      audio.play().catch(fallback);
+    }
+
+    // Text message from the good guys (guytalk.js)
+    const guy = createGuyTalk({ controls, getPlace: () => currentMap });
+
+    function finishIntro() {
+      guy.say('Hey Ron, its us, were trying to help you. Just RUN and Try to ESCAPE.');
+      introDone = true;
+      hideIntro();
+      doorOpening = true;
+      document.getElementById('tutorialTitle').classList.add('show');
+    }
+
+    // Plays once, the first time the game starts
+    let introStarted = false;
+    controls.addEventListener('lock', () => {
+      if (introStarted) return;
+      introStarted = true;
+      playLine('tutorial.mp3', 'Hahaha. We snatched you. You were as snug as a bug!!! You didnt see it coming. Anyway, we stole all your mangos from your company. Dont try to save them, we have people that will take care of that. Ok im gonna sleep.', () => {
+        finishIntro();
+      });
+    });
+
+    const raycaster = new THREE.Raycaster();
+    const screenCenter = new THREE.Vector2(0, 0);
+
+    function aimedButton() {
+      camera.updateMatrixWorld();
+      raycaster.setFromCamera(screenCenter, camera);
+      const hit = raycaster.intersectObjects(buttons, false)[0];
+      return hit ? hit.object : null;
+    }
+
+    document.addEventListener('mousedown', (e) => {
+      if (!controls.isLocked || e.button !== 0) return;
+      if (controls.object.position.z > arenaHalf) return;
+      const button = aimedButton();
+      if (!button) return;
+
+      for (const other of buttons) other.userData.frame.visible = other === button;
+      selectedMode = button.userData.label;
+      applyDifficulty(selectedMode);
+      showPicture(...button.userData.files);
+    });
+
+    const keys = {
+      forward: false,
+      backward: false,
+      left: false,
+      right: false,
+      jump: false,
+      lshift: false,
+      rshift: false
+    };
+
+    const lshiftIndicator = document.getElementById('lshiftIndicator');
+    const rshiftIndicator = document.getElementById('rshiftIndicator');
+const lmbIndicator = document.getElementById('lmbIndicator');
+const rmbIndicator = document.getElementById('rmbIndicator');
+
+document.addEventListener('mousedown', (e) => {
+  if (e.button === 0) lmbIndicator.classList.add('active');
+  if (e.button === 2) rmbIndicator.classList.add('active');
+});
+
+document.addEventListener('mouseup', (e) => {
+  if (e.button === 0) lmbIndicator.classList.remove('active');
+  if (e.button === 2) rmbIndicator.classList.remove('active');
+});
+
+document.addEventListener('blur', () => {
+  lmbIndicator.classList.remove('active');
+  rmbIndicator.classList.remove('active');
+});
+
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.forward = true;
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.backward = true;
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = true;
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = true;
+      if (e.code === 'Space') keys.jump = true;
+
+      if (e.code === 'ShiftLeft') {
+        keys.lshift = true;
+        lshiftIndicator.classList.add('active');
+      }
+
+      if (e.code === 'ShiftRight') {
+        keys.rshift = true;
+        rshiftIndicator.classList.add('active');
+      }
+    });
+
+    document.addEventListener('keyup', (e) => {
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.forward = false;
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.backward = false;
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = false;
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = false;
+      if (e.code === 'Space') keys.jump = false;
+
+      if (e.code === 'ShiftLeft') {
+        keys.lshift = false;
+        lshiftIndicator.classList.remove('active');
+      }
+
+      if (e.code === 'ShiftRight') {
+        keys.rshift = false;
+        rshiftIndicator.classList.remove('active');
+      }
+    });
+
+    // ---------- Physics ----------
+
+    const velocity = new THREE.Vector3();
+    
+    const direction = new THREE.Vector3();
+
+    const eyeHeight = 1.7;
+    const gravity = 28;
+    const jumpForce = 15;
+
+    let runSpeed = 39.65; // top speed, what sliding used to be
+    let slideSpeed = runSpeed * 2; // 2% faster than running
+    const playerRadius = 0.38;
+
+    function applyDifficulty(mode) {
+      runSpeed = mode === 'Uh Oh' ? 39.65 * 0.985 : 39.65;
+      slideSpeed = runSpeed * 1.02;
+    }
+
+    applyDifficulty(selectedMode);
+
+    const slideCameraDrop = 0.65;
+    const cameraLerpSpeed = 14;
+    const stepHeight = 0.6; // highest edge you can walk up
+
+    let onGround = true;
+    let feetY = platformHeight / 2;
+    let eyeOffset = eyeHeight;
+    const spawn = new THREE.Vector3(0, platformHeight / 2, 8);
+    let currentMap = 'map1';
+    const map1Spawn = new THREE.Vector3(0, platformHeight / 2, 8);
+    // These are filled in once the maps are built
+    const map2Spawn = new THREE.Vector3();
+    const map3Spawn = new THREE.Vector3();
+    const map4Spawn = new THREE.Vector3();
+    const bounce = new THREE.Vector3(); // push from the tire walls
+    const previous = new THREE.Vector3();
+
+    // Back to the start of the current map, facing forward, with no enemies
+    function respawn() {
+      const player = controls.object;
+      for (const enemy of enemies) {
+        scene.remove(enemy);
+        enemy.material.dispose();
+      }
+      enemies.length = 0;
+      enemiesReleased = false;
+      shooters.reset();
+      shooters.set(sectionSpots[currentMap]);
+      mites.reset();
+      if (currentMap === 'map4') {
+        map4.reset();
+        mites.set(map4.miteSpots);
+      }
+      spawn.copy(currentMap === 'map4' ? map4Spawn : currentMap === 'map3' ? map3Spawn : currentMap === 'map2' ? map2Spawn : map1Spawn);
+      camera.rotation.set(0, 0, 0);
+      feetY = spawn.y;
+      eyeOffset = eyeHeight;
+      player.position.set(spawn.x, feetY + eyeOffset, spawn.z);
+      velocity.set(0, 0, 0);
+      bounce.set(0, 0, 0);
+      onGround = true;
+    }
+
+    // ---------- Collision ----------
+
+    function pushOut(player, box) {
+      const closestX = THREE.MathUtils.clamp(player.position.x, box.minX, box.maxX);
+      const closestZ = THREE.MathUtils.clamp(player.position.z, box.minZ, box.maxZ);
+      const dx = player.position.x - closestX;
+      const dz = player.position.z - closestZ;
+      const dist = Math.hypot(dx, dz);
+      if (dist >= playerRadius || dist < 0.0001) return null;
+
+      const normal = new THREE.Vector3(dx / dist, 0, dz / dist);
+      player.position.addScaledVector(normal, playerRadius - dist);
+      return normal;
+    }
+
+    function bounceOff(normal) {
+      // Mirror the direction you were travelling
+      const into = Math.max(-bounceIncoming.dot(normal), 0);
+      if (into < 12) {
+        bounce.set(0, 0, 0);
+        return;
+      }
+      const travel = bounceIncoming.clone().addScaledVector(normal, 2 * into);
+
+      const out = travel.dot(normal);
+      const strength = Math.min(into * 0.7, 24); // each bounce is weaker, so it settles
+      travel.addScaledVector(normal, strength - out);
+
+      bounce.copy(travel);
+      velocity.x = 0;
+      velocity.z = 0;
+      if (onGround) velocity.y = 8; // little hop, only off the floor
+      onGround = false;
+    }
+
+    const bounceIncoming = new THREE.Vector3();
+
+    // ---------- Leaving-arena enemies ----------
+
+    const enemyTextureLoader = new THREE.TextureLoader();
+    let enemyTexture = null;
+    const enemyFallbackCanvas = document.createElement('canvas');
+    enemyFallbackCanvas.width = enemyFallbackCanvas.height = 256;
+    const enemyFallbackContext = enemyFallbackCanvas.getContext('2d');
+    enemyFallbackContext.fillStyle = '#ff1744';
+    enemyFallbackContext.fillRect(0, 0, 256, 256);
+    enemyFallbackContext.fillStyle = '#fff';
+    enemyFallbackContext.font = 'bold 32px Arial';
+    enemyFallbackContext.textAlign = 'center';
+    enemyFallbackContext.fillText('enemy1.png', 128, 128);
+    enemyTexture = new THREE.CanvasTexture(enemyFallbackCanvas);
+
+    enemyTextureLoader.load(
+      'enemy1.png',
+      (texture) => {
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        enemyTexture = texture;
+        for (const enemy of enemies) {
+          enemy.material.map = texture;
+          enemy.material.needsUpdate = true;
+        }
+      },
+      undefined,
+      () => console.warn('enemy1.png not found; using temporary fallback until it is added.')
+    );
+
+    const enemies = [];
+    let enemiesReleased = false;
+    const shooters = createShooters({
+      scene, enemies, solids, surfaces,
+      damage: (amount, cooldown) => health.damage(amount, cooldown)
+    });
+
+    const mites = createGlassmites({
+      scene, enemies,
+      damage: (amount, cooldown) => health.damage(amount, cooldown)
+    });
+
+    function enemyGroundY(x, z) {
+      let bestY = -Infinity;
+      for (const surface of surfaces) {
+        if (!surface.contains(x, z)) continue;
+        const y = surface.top(x, z);
+        if (y > bestY) bestY = y;
+      }
+      return bestY > -Infinity ? bestY : platformHeight / 2;
+    }
+
+    // ---------- Death ----------
+
+    const FREEZE_TIME = 900; // ms the game stands still when you're caught
+    const DEATH_TIME = 4500; // ms on the death screen
+    const bobImg = document.getElementById('bob');
+    bobImg.onerror = () => { bobImg.style.display = 'none'; };
+    bobImg.src = 'bob.gif';
+    let dead = false;
+    let safeUntil = 0; // no new enemies right after respawning
+
+    function die() {
+      if (dead) return;
+      dead = true;
+      document.body.classList.add('frozen');
+      controls.enabled = false; // no looking around either
+      setTimeout(() => {
+        document.body.classList.add('dead');
+        cleaner?.reset();
+        setTimeout(revive, DEATH_TIME);
+      }, FREEZE_TIME);
+    }
+const health = createHealthSystem({
+  onDeath: die,
+  maxHealth: 100
+});
+function revive() {
+  safeUntil = performance.now() + (currentMap === 'map2' ? 2000 : 3000);
+  respawn();
+  health.reset();
+  dead = false;
+  controls.enabled = true;
+  document.body.classList.remove('dead', 'frozen');
+}
+    function releaseEnemies(player) {
+      if (currentMap === 'map3') return; // only the shooters live on map 3
+      if (enemiesReleased || performance.now() < safeUntil) return;
+      enemiesReleased = true;
+      if (currentMap === 'map4') {
+        map4.spawnEnemies();
+        return;
+      }
+
+      const enemyCount = selectedMode === 'Hard' ? 18 : selectedMode === 'Uh Oh' ? 15 : 12;
+      for (let i = 0; i < enemyCount; i++) {
+        // Back wall of the arena, spread across the full width.
+        const isMap2 = currentMap === 'map2';
+        const spread = i / (enemyCount - 1);
+        let x = THREE.MathUtils.lerp(-12.5, 12.5, spread);
+        let z = -arenaHalf + 1.5;
+        if (isMap2) {
+          x = THREE.MathUtils.lerp(map2Offset.x - 20, map2Offset.x + 20, spread);
+          z = map2Offset.z - 22.5;
+        }
+
+        const groundY = enemyGroundY(x, z);
+        const material = new THREE.SpriteMaterial({
+          map: enemyTexture,
+          transparent: true,
+          alphaTest: 0.05,
+          depthWrite: true
+        });
+        const enemy = new THREE.Sprite(material);
+        enemy.scale.set(1.8, 2.2, 1);
+        enemy.position.set(x, groundY + enemy.scale.y / 2, z);
+        enemy.userData.speed = 24 + (i % 4) * 1.8;
+        enemy.userData.phase = i * 0.7;
+        enemy.userData.verticalVelocity = 0;
+        enemy.userData.jumpTimer = 0.4 + (i % 5) * 0.55;
+        scene.add(enemy);
+        enemies.push(enemy);
+      }
+    }
+
+    function updateEnemies(dt, player) {
+      if (!enemiesReleased) return;
+
+      for (const enemy of enemies) {
+        if (enemy.userData.shooter || enemy.userData.mite) continue; // moved by enemy2.js / enemy3.js
+        const dx = player.position.x - enemy.position.x;
+        const dz = player.position.z - enemy.position.z;
+        const distance = Math.hypot(dx, dz);
+        if (distance > 0.001) {
+          const speed = enemy.userData.speed;
+          enemy.position.x += (dx / distance) * speed * dt;
+          enemy.position.z += (dz / distance) * speed * dt;
+        }
+
+        const groundY = enemyGroundY(enemy.position.x, enemy.position.z);
+        const enemyHalfHeight = enemy.scale.y / 2;
+        const groundCenterY = groundY + enemyHalfHeight;
+        const grounded = enemy.position.y <= groundCenterY + 0.12;
+
+        if (selectedMode === 'Uh Oh') {
+          enemy.userData.jumpTimer -= dt;
+          if (grounded) {
+            enemy.position.y = groundCenterY;
+            enemy.userData.verticalVelocity = 0;
+            if (enemy.userData.jumpTimer <= 0) {
+              enemy.userData.verticalVelocity = 27;
+              enemy.position.y += 0.12;
+              enemy.userData.jumpTimer = 1.1 + (enemy.userData.phase % 1) * 0.8;
+            }
+          } else {
+            enemy.userData.verticalVelocity -= 32 * dt;
+            enemy.position.y += enemy.userData.verticalVelocity * dt;
+            if (enemy.userData.verticalVelocity <= 0 && enemy.position.y <= groundCenterY) {
+              enemy.position.y = groundCenterY;
+              enemy.userData.verticalVelocity = 0;
+            }
+          }
+        } else {
+          enemy.position.y = THREE.MathUtils.damp(
+            enemy.position.y,
+            groundCenterY,
+            18,
+            dt
+          );
+        }
+
+        // Touching means close both sideways and in height
+        if (distance < 1.2 && Math.abs(enemy.position.y - (feetY + 1)) < 2.2) {
+  health.damage(25, 700);
+}
+      }
+    }
+
+    function resolveCollisions(player) {
+      // Invisible edge on the sides and back of the arena; the front is open
+      if (player.position.z > -arenaHalf) {
+        const limit = arenaHalf - playerRadius - 0.1;
+        player.position.x = THREE.MathUtils.clamp(player.position.x, -limit, limit);
+        // No back edge where the room is; its own walls do the blocking
+        if (Math.abs(player.position.x) >= ROOM_HALF) player.position.z = Math.min(player.position.z, limit);
+      }
+
+      for (const pillar of pillars) {
+        pushOut(player, {
+          minX: pillar.x - pillar.halfX, maxX: pillar.x + pillar.halfX,
+          minZ: pillar.z - pillar.halfZ, maxZ: pillar.z + pillar.halfZ
+        });
+      }
+
+      for (const box of solids) {
+        // Resolve side collisions only while the player overlaps the solid vertically.
+        // This avoids repeated edge pushes while standing cleanly on its top.
+        const playerBottom = feetY;
+        const playerTop = feetY + eyeHeight;
+        // Edges low enough to step onto are not walls, so ramps don't snag
+        const lip = box.bouncy ? 0.05 : stepHeight;
+        const overlapsVertically =
+          playerBottom < box.maxY - lip && playerTop > box.minY;
+        if (!overlapsVertically) continue;
+        const normal = pushOut(player, box);
+        if (normal && box.bouncy) bounceOff(normal);
+
+        // Tire walls also react when the player gets close, not only on contact.
+        if (box.bouncy) {
+          const closestX = THREE.MathUtils.clamp(player.position.x, box.minX, box.maxX);
+          const closestZ = THREE.MathUtils.clamp(player.position.z, box.minZ, box.maxZ);
+          const dx = player.position.x - closestX;
+          const dz = player.position.z - closestZ;
+          const distance = Math.hypot(dx, dz);
+          if (distance > playerRadius && distance < 2.3 && bounce.length() < 1) {
+            const away = new THREE.Vector3(
+              distance > 0.0001 ? dx / distance : (player.position.x < (box.minX + box.maxX) / 2 ? -1 : 1),
+              0,
+              distance > 0.0001 ? dz / distance : 0
+            );
+            if (away.lengthSq() > 0) {
+              bounce.copy(away.normalize()).multiplyScalar(12);
+              if (onGround) velocity.y = 5;
+              onGround = false;
+            }
+          }
+        }
+      }
+    }
+
+    // Highest surface under you that you can stand on
+    function findGround(x, z) {
+      let best = null;
+      let bestTop = -Infinity;
+      for (const surface of surfaces) {
+        if (!surface.contains(x, z)) continue;
+        const top = surface.top(x, z);
+        if (top <= feetY + stepHeight && top > bestTop) {
+          best = surface;
+          bestTop = top;
+        }
+      }
+      return { surface: best, top: bestTop };
+    }
+
+    function stepPhysics(dt) {
+      if (dead) return;
+      const sliding = keys.lshift || keys.rshift;
+      const player = controls.object;
+
+      if (Math.abs(player.position.x) > arenaHalf ||
+          player.position.z < -arenaHalf ||
+          (player.position.z > arenaHalf && Math.abs(player.position.x) > ROOM_HALF)) {
+        releaseEnemies(player);
+      }
+      updateSection(player.position.z);
+      updateEnemies(dt, player);
+      shooters.update(dt, player.position, feetY);
+      mites.update(dt, player.position, feetY);
+
+      const topSpeed = sliding ? slideSpeed : runSpeed;
+      const friction = sliding ? 2.0 : 7.5;
+
+      // Smooth frame-rate-independent friction
+      const damping = Math.exp(-friction * dt);
+      velocity.x *= damping;
+      velocity.z *= damping;
+      bounce.multiplyScalar(Math.exp(-3 * dt));
+
+      // Movement direction
+      direction.z = Number(keys.forward) - Number(keys.backward);
+      direction.x = Number(keys.right) - Number(keys.left);
+      direction.normalize();
+
+      if (keys.forward || keys.backward) {
+        velocity.z += direction.z * topSpeed * (1 - damping);
+      }
+
+      if (keys.left || keys.right) {
+        velocity.x += direction.x * topSpeed * (1 - damping);
+      }
+
+      // Apply movement relative to camera direction
+      previous.copy(player.position);
+      controls.moveRight(velocity.x * dt);
+      controls.moveForward(velocity.z * dt);
+      player.position.addScaledVector(bounce, dt);
+      bounceIncoming.subVectors(player.position, previous).divideScalar(dt);
+
+      resolveCollisions(player);
+
+      // Jumping
+      if (keys.jump && onGround && !sliding) {
+        velocity.y = jumpForce;
+        onGround = false;
+      }
+
+      velocity.y -= gravity * dt;
+      let nextFeet = feetY + velocity.y * dt;
+
+      // Landing, and sticking to ramps and lifts
+      const ground = findGround(player.position.x, player.position.z);
+      const stick = onGround ? 0.3 : 0;
+
+      if (ground.surface && velocity.y <= 0 && nextFeet <= ground.top + stick) {
+        if (ground.surface.launchVelocity) {
+          nextFeet = ground.top;
+          velocity.y = ground.surface.launchVelocity;
+          onGround = false;
+        } else {
+          nextFeet = ground.top;
+          velocity.y = 0;
+          onGround = true;
+        }
+      } else {
+        onGround = false;
+      }
+
+      for (const surface of surfaces) {
+        if (!surface.ramp || !surface.contains(player.position.x, player.position.z)) continue;
+        const top = surface.top(player.position.x, player.position.z);
+        const wasAbove = feetY >= surface.top(previous.x, previous.z) - 0.05;
+        if (wasAbove && nextFeet < top) {
+          nextFeet = top; // ride up the slope, keeping any jump speed
+          if (velocity.y <= 0) {
+            velocity.y = 0;
+            onGround = true;
+          }
+        }
+      }
+
+      feetY = nextFeet;
+      eyeOffset = THREE.MathUtils.damp(
+        eyeOffset,
+        eyeHeight - (sliding ? slideCameraDrop : 0),
+        cameraLerpSpeed,
+        dt
+      );
+      player.position.y = feetY + eyeOffset;
+
+      // Fell off: back to the last checkpoint
+      if (feetY < spawn.y - 15) {
+        // A short head start before the chase begins again on map 3
+        if (currentMap === 'map3') safeUntil = performance.now() + 2000;
+        respawn();
+      }
+    }
+
+    // ---------- Resize ----------
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ---------- Loop ----------
+
+    const fpsEl = document.getElementById('fpsCounter');
+    let lastTime = performance.now();
+    let accumulator = 0;
+    const fixedStep = 1 / 120; // Fixed 120Hz physics to eliminate jitter
+    let frameCount = 0;
+    let fpsTimer = 0;
+
+    // ---------- Cleaner power-up ----------
+
+    let cleaner = null;
+    import('./cleaner.js')
+      .then(({ createCleaner }) => {
+        cleaner = createCleaner({ scene, camera, controls, enemies, pads, velocity, surfaces, solids });
+      })
+      .catch((err) => console.error('Failed to load cleaner.js', err));
+
+    // ---------- Music ----------
+
+    import('./sfx.js').catch((err) => console.error('Failed to load sfx.js', err));
+    import('./bgmusic.js').catch((err) => console.error('Failed to load bgmusic.js', err));
+
+    // ---------- Mango stock ----------
+    const mangoCountEl = document.getElementById('mangoCount');
+    let mangoCount = 0;
+    document.addEventListener('mango-click', () => {
+      mangoCount += 1;
+      mangoCountEl.textContent = String(mangoCount);
+    });
+
+    // ---------- The connected world ----------
+
+    // Map 1's pads are saved before the other maps are built
+    const sectionPads = { map1: [...pads], map2: [], map3: [], map4: [] };
+    const sectionSpots = { map1: [], map2: [], map3: [], map4: [] };
+    const mangos = [];
+    const addMango = (mango) => mangos.push(mango);
+
+    const bridgeMat = carpetMat;
+    // A flat walkway along z, from zNear to zFar (zFar is the smaller number)
+    function addBridge(zNear, zFar, top, width = 6) {
+      const d = zNear - zFar;
+      const mesh = new THREE.Mesh(carpetBox(width, 0.8, d), bridgeMat);
+      mesh.position.set(0, top - 0.41, (zNear + zFar) / 2);
+      scene.add(mesh);
+      surfaces.push({
+        top: () => top,
+        contains: (x, z) => Math.abs(x) <= width / 2 && z <= zNear && z >= zFar,
+        checkpoint: null
+      });
+    }
+
+    // Walking onto the next map no longer needs the mango, so the early ones
+    // don't freeze the game
+    const collectOnly = { onWin: () => {}, onRestart: () => {} };
+
+    // Map 1 ends here. Everything after it carries on toward -z.
+    const map1EndY = MAP_Y + RISE + 1.5;
+    const map1EndZ = MAP_Z + endZ;
+
+    // Only the map you're on and its neighbours get drawn. This remembers
+    // which objects belong to which map (lights are left alone).
+    const sectionObjects = [];
+    let claimed = 0;
+    function claimObjects() {
+      sectionObjects.push(scene.children.slice(claimed).filter((o) => !o.isLight));
+      claimed = scene.children.length;
+    }
+    function drawNearbyMaps() {
+      const here = ['map1', 'map2', 'map3', 'map4'].indexOf(currentMap);
+      sectionObjects.forEach((objects, i) => {
+        const layer = Math.abs(i - here) <= 1 ? 0 : 1; // the camera only sees layer 0
+        for (const object of objects) object.traverse((o) => o.layers.set(layer));
+      });
+    }
+    const indoors = createIndoors({ scene, solids });
+    indoors.map1({ endY: MAP_Y + RISE + 1.5, endZ: MAP_Z + endZ });
+    claimObjects(); // map 1
+
+    // Map 2: its ground floor is level with the end of map 1. It sits 10 to the
+    // left so both of its doorways line up with x = 0.
+    const map2Offset = new THREE.Vector3(-10, map1EndY - 0.6, map1EndZ - 65);
+    createMap2({
+      scene, camera, controls, renderer,
+      surfaces, solids, pads: sectionPads.map2,
+      offset: map2Offset,
+      onMangoCreated: addMango,
+      ...collectOnly
+    });
+    map2Spawn.set(map2Offset.x, map1EndY, map2Offset.z + 8.5);
+    addBridge(map1EndZ - 7, map2Offset.z + 18, map1EndY);
+
+    indoors.map2({ offset: map2Offset, fromZ: map1EndZ - 10 });
+    claimObjects();
+
+    // Map 3: starts level with the top floor of map 2
+    const highY = map1EndY + 28;
+    const map3Offset = new THREE.Vector3(0, highY - 0.6, map2Offset.z - 55);
+    const map3 = createMap3({
+      scene, camera, controls, renderer,
+      surfaces, solids, pads: sectionPads.map3,
+      offset: map3Offset,
+      onMangoCreated: addMango,
+      onShooterSpots: (spots) => { sectionSpots.map3 = spots; },
+      ...collectOnly
+    });
+    map3Spawn.set(0, highY, map3Offset.z - 10);
+    addBridge(map2Offset.z - 34, map3Offset.z + 4, highY);
+
+    indoors.map3({ offset: map3Offset, exitZ: map3.exitZ, fromZ: map2Offset.z - 35.4 });
+    claimObjects();
+
+    // Map 4: same height as map 3
+    const map4Offset = new THREE.Vector3(0, highY - 10, map3.exitZ - 18);
+    const map4 = createMap4({
+      scene, camera, controls, renderer,
+      surfaces, solids, pads: sectionPads.map4, enemies,
+      getEnemyTexture: () => enemyTexture, // the picture may still be loading
+      offset: map4Offset,
+      onMangoCreated: addMango,
+      onShooterSpots: (spots) => { sectionSpots.map4 = spots; },
+      onLava: die,
+      onCheckpoint: (x, y, z) => map4Spawn.set(x, y, z),
+      onWin: () => {
+        stopTimer();
+        dead = true;
+        controls.enabled = false;
+        document.body.classList.add('frozen');
+      },
+      onRestart: () => {
+        cleaner?.reset();
+        startTimer();
+        map4.restart();
+        map4Spawn.set(0, highY, map4Offset.z);
+        revive();
+      }
+    });
+    map4Spawn.set(0, highY, map4Offset.z);
+    addBridge(map3.exitZ, map4Offset.z + 6, highY);
+
+    indoors.map4Entrance({ startZ: map4Offset.z + 7, fromZ: map3.exitZ - 5, floor: highY });
+    claimObjects();
+    drawNearbyMaps();
+
+    // Map 1's mango, in its original spot
+    import('./mango.js')
+      .then(({ createMango }) => {
+        addMango(createMango({
+          scene, camera, controls,
+          position: new THREE.Vector3(0, MAP_Y + RISE + 4, MAP_Z + endZ),
+          ...collectOnly
+        }));
+      })
+      .catch((err) => console.error('Failed to load mango.js', err));
+
+    // Which map you're on depends on how far along you are
+    function sectionAt(z) {
+      if (z > map2Offset.z + 35.4) return 'map1';
+      if (z > map2Offset.z - 35.4) return 'map2';
+      if (z > map3.exitZ - 6) return 'map3';
+      return 'map4';
+    }
+
+    let seenMap2 = false;
+    let seenMap3 = false;
+
+    // Swaps enemies and cleaner spots as you cross from one map to the next
+    function updateSection(z) {
+      const next = sectionAt(z);
+      if (next === currentMap) return;
+      currentMap = next;
+      drawNearbyMaps();
+
+      for (const enemy of enemies) {
+        scene.remove(enemy);
+        enemy.material.dispose();
+      }
+      enemies.length = 0;
+      enemiesReleased = false;
+      shooters.reset();
+      shooters.set(sectionSpots[next]);
+      map4.reset();
+      mites.reset();
+      if (next === 'map4') mites.set(map4.miteSpots);
+
+      pads.length = 0;
+      pads.push(...sectionPads[next]);
+      cleaner?.reset();
+      safeUntil = performance.now() + 2000;
+
+      if (next === 'map2' && !seenMap2) {
+        seenMap2 = true;
+        guy.say('DAMN RON!! Not bad. Were sending out some ? Blocks so you can advance further.');
+      }
+
+      if (next === 'map3' && !seenMap3) {
+        seenMap3 = true;
+        guy.say('Ok bro lets get serious... these stupid ass coke cats ruin my day. I assume they do for you too.');
+        const title = document.getElementById('tutorialTitle');
+        title.textContent = 'Hey wtf are you doing- get back here';
+        title.classList.remove('show');
+        void title.offsetWidth; // restart the animation
+        title.classList.add('show');
+      }
+    }
+
+    // ---------- Animations ----------
+
+    let animations = null;
+    import('./animations.js')
+      .then(({ createAnimations }) => {
+        animations = createAnimations({ scene, camera, renderer, enemies, picture });
+      })
+      .catch((err) => console.error('Failed to load animations.js', err));
+
+    // ---------- Effects ----------
+
+    let effects = null;
+    import('./shaders.js')
+      .then(({ createEffects }) => {
+        effects = createEffects({
+          scene, camera, renderer, enemies, surfaces, pads, launchPads,
+          getState: () => ({
+            onGround,
+            sliding: keys.lshift || keys.rshift,
+            speed: Math.hypot(velocity.x, velocity.z),
+            fall: velocity.y,
+            side: velocity.x
+          })
+        });
+      })
+      .catch((err) => console.error('Failed to load shaders.js', err));
+
+    // ---------- Speedrun timer ----------
+
+    const timerEl = document.getElementById('speedTimer');
+    let runTime = 0;      // seconds on the current map
+    let runDone = false;  // true once the mango is reached
+    let timerLast = performance.now();
+
+    function showTime() {
+      const cs = Math.floor(runTime * 100);
+      const pad = (n) => String(n).padStart(2, '0');
+      timerEl.textContent = `${pad(Math.floor(cs / 6000))}:${pad(Math.floor(cs / 100) % 60)}.${pad(cs % 100)}`;
+    }
+
+    function startTimer() {
+      runTime = 0;
+      runDone = false;
+      timerEl.classList.remove('done');
+      showTime();
+    }
+
+    function stopTimer() {
+      runDone = true;
+      timerEl.classList.add('done');
+    }
+
+    // Counts only while the game is being played, so pausing stops it
+    function updateTimer(now) {
+      const step = Math.min(Math.max(now - timerLast, 0) / 1000, 0.25);
+      timerLast = now;
+      if (!controls.isLocked || !introDone || runDone) return;
+      runTime += step;
+      showTime();
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      updateTimer(now);
+      const delta = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      frameCount++;
+      fpsTimer += delta;
+      if (fpsTimer >= 0.25) {
+        fpsEl.textContent = `FPS: ${Math.round(frameCount / fpsTimer)}`;
+        frameCount = 0;
+        fpsTimer = 0;
+      }
+
+      if (controls.isLocked) {
+        accumulator += delta;
+        while (accumulator >= fixedStep) {
+          stepPhysics(fixedStep);
+          accumulator -= fixedStep;
+        }
+        updateDoor(delta);
+        if (!dead) {
+          cleaner?.update(delta);
+          effects?.update(delta);
+          animations?.update(delta);
+        }
+      } else {
+        accumulator = 0;
+      }
+
+      for (const mango of mangos) mango.update(delta);
+      updateButtons();
+      const time = now / 1000;
+      const player = controls.object;
+      for (const box of solids) {
+        if (dead || !box.bouncy || !box.mesh) continue;
+        const dx = player.position.x - box.mesh.position.x;
+        const dz = player.position.z - box.mesh.position.z;
+        const distance = Math.hypot(dx, dz);
+        const proximity = THREE.MathUtils.clamp(1 - distance / 12, 0, 1);
+        box.mesh.position.y = box.baseY + Math.max(0, Math.sin(time * 8) * proximity * 0.16);
+      }
+      sky?.position.copy(camera.position);
+      if (effects) effects.render();
+      else renderer.render(scene, camera);
+    }
+
+    const applyDebugTeleport = (x, groundY, z, yaw = -Math.PI / 2) => {
+      feetY = groundY;
+      eyeOffset = eyeHeight;
+      onGround = true;
+      velocity.set(0, 0, 0);
+      bounce.set(0, 0, 0);
+      camera.position.set(x, groundY + eyeHeight, z);
+      camera.rotation.set(0, yaw, 0);
+      controls.object.position.copy(camera.position);
+    };
+
+    // Console helper: gameDebug.tp(3) jumps to the start of map 3
+    window.gameDebug = {
+      tp(map) {
+        const to = [map1Spawn, map2Spawn, map3Spawn, map4Spawn][map - 1];
+        if (to) updateSection(to.z);
+        if (to) applyDebugTeleport(to.x, to.y, to.z, 0);
+      },
+      info() {
+        return { map: currentMap, position: controls.object.position.toArray(), feetY };
+      }
+    };
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
